@@ -231,7 +231,7 @@ export default function LogsPage() {
       {/* Log Output */}
       <div
         ref={containerRef}
-        className="bg-[#0d1117] border border-nfs-border rounded-xl overflow-hidden"
+        className="bg-[#141414] border border-nfs-border rounded-xl overflow-hidden"
       >
         <div className="overflow-auto max-h-[calc(100vh-340px)] p-4 font-mono text-xs leading-relaxed">
           {loading ? (

@@ -961,7 +961,7 @@ export default function DashboardPage() {
             View All →
           </button>
         </div>
-        <div className="bg-[#0d1117] rounded-lg overflow-hidden">
+        <div className="bg-[#141414] rounded-lg overflow-hidden">
           <div
             ref={logsEndRef}
             className="overflow-auto max-h-[420px] p-3 font-mono text-[11px] leading-relaxed"

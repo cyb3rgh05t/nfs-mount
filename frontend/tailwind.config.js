@@ -5,17 +5,28 @@ export default {
     extend: {
       colors: {
         nfs: {
-          primary: "#d8ed18",
-          "primary-hover": "#deef45",
-          accent: "#e4f162",
-          bg: "#030303",
-          "bg-dark": "#000000",
-          card: "#0a0a0a",
-          input: "#1f1f1f",
-          border: "#373737",
-          text: "#c1c1c1",
-          muted: "#868686",
+          primary: "#e5a209",
+          "primary-hover": "#f4bd3f",
+          accent: "#f4bd3f",
+          bg: "#141414",
+          "bg-dark": "#1f1f1f",
+          card: "#1f1f1f",
+          input: "#292929",
+          border: "#3a3a3a",
+          text: "#f5f5f5",
+          muted: "#a3a3a3",
         },
+      },
+      fontFamily: {
+        sans: [
+          "Inter",
+          "ui-sans-serif",
+          "system-ui",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI",
+          "sans-serif",
+        ],
       },
       keyframes: {
         "toast-in": {

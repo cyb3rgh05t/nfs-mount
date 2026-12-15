@@ -19,7 +19,7 @@ export default function Layout({ children }) {
         ref={mainRef}
         className="flex-1 overflow-y-auto p-4 pt-16 sm:p-6 sm:pt-6 lg:p-8 bg-nfs-bg"
       >
-        {children}
+        <div className="mx-auto w-full max-w-[1632px]">{children}</div>
       </main>
     </div>
   );

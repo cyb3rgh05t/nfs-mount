@@ -2,8 +2,210 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Inter is bundled so all panels render the same font everywhere. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/inter-latin.woff2") format("woff2");
+}
+
 body {
   @apply bg-nfs-bg text-nfs-text antialiased;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+}
+
+::selection {
+  background: rgba(229, 162, 9, 0.35);
+  color: #fff;
+}
+
+/* Sidebar: same metrics and states as the StreamNet admin panel */
+.adm-sidebar {
+  width: 240px;
+  padding: 22px 10px 16px;
+}
+
+.adm-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 24px;
+}
+
+.adm-brand h1 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #f5f5f5;
+}
+
+.adm-brand p {
+  font-size: 11px;
+  color: #a3a3a3;
+}
+
+.adm-nav-section {
+  margin: 14px 12px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e5a209;
+}
+
+.adm-nav-section:first-child {
+  margin-top: 0;
+}
+
+.adm-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: normal;
+  color: #a3a3a3;
+  text-align: left;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.adm-nav-item svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  opacity: 0.8;
+}
+
+.adm-nav-item:hover {
+  background: #292929;
+  color: #f5f5f5;
+}
+
+.adm-nav-item.adm-nav-active,
+.adm-nav-item.adm-nav-active:hover {
+  background: rgba(229, 162, 9, 0.12);
+  color: #e5a209;
+}
+
+.adm-nav-item.adm-nav-active svg {
+  opacity: 1;
+}
+
+.adm-nav-item.adm-nav-parent,
+.adm-nav-item.adm-nav-parent svg {
+  color: #e5a209;
+}
+
+.adm-nav-sub {
+  margin: 2px 0 2px 14px;
+  padding-left: 8px;
+  border-left: 1px solid #3a3a3a;
+}
+
+.adm-nav-sub .adm-nav-item {
+  min-height: 34px;
+  font-size: 14px;
+}
+
+.adm-sidebar-footer {
+  margin: 0 10px;
+  padding: 18px 12px 0;
+  border-top: 1px solid #3a3a3a;
+}
+
+/* Content: same type scale, buttons and fields as the StreamNet admin panel.
+   Icon-only buttons (p-*) and fields with an icon indent keep their own padding. */
+main h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+main h2[class],
+main h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+main h3[class],
+main h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+main button.px-3:not(.adm-keep),
+main button.px-4:not(.adm-keep),
+main button.px-5:not(.adm-keep),
+main button.px-6:not(.adm-keep) {
+  gap: 6px;
+  min-height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+main button.px-3:not(.adm-keep) svg,
+main button.px-4:not(.adm-keep) svg,
+main button.px-5:not(.adm-keep) svg,
+main button.px-6:not(.adm-keep) svg {
+  width: 14px;
+  height: 14px;
+}
+
+main label.block {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+main select {
+  padding-top: 11px;
+  padding-bottom: 11px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+main textarea {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+table thead th {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Selected tabs and pills: tinted fill with accent text, as in the StreamNet admin panel */
+main button.bg-nfs-primary.text-black {
+  background: rgba(229, 162, 9, 0.12);
+  color: #e5a209;
+  box-shadow: none;
+}
+
+/* Flat surfaces: no glow blobs, gradients or card shadows */
+[class*="bg-gradient-to-"][class*="blur-"] {
+  display: none;
+}
+
+main [class*="shadow-sm"],
+main [class*="shadow-lg"] {
+  box-shadow: none;
 }
 
 ::-webkit-scrollbar {
@@ -11,10 +213,10 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0a0a0a;
+  background: #1f1f1f;
 }
 ::-webkit-scrollbar-thumb {
-  background: #373737;
+  background: #3a3a3a;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
@@ -24,8 +226,8 @@ body {
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
-  -webkit-text-fill-color: #c1c1c1;
-  -webkit-box-shadow: 0 0 0px 1000px #1f1f1f inset;
+  -webkit-text-fill-color: #f5f5f5;
+  -webkit-box-shadow: 0 0 0px 1000px #292929 inset;
   transition: background-color 5000s ease-in-out 0s;
 }
 
@@ -60,16 +262,16 @@ input:-webkit-autofill:focus {
 }
 
 select {
-  background-color: #1f1f1f !important;
-  color: #c1c1c1 !important;
+  background-color: #292929 !important;
+  color: #f5f5f5 !important;
 }
 
 select option {
-  background-color: #1f1f1f !important;
-  color: #c1c1c1 !important;
+  background-color: #292929 !important;
+  color: #f5f5f5 !important;
 }
 
 select option:checked {
-  background: linear-gradient(#d8ed18, #d8ed18) !important;
-  color: #000000 !important;
+  background: linear-gradient(#e5a209, #e5a209) !important;
+  color: #141414 !important;
 }
