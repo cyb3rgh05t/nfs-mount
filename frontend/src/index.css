@@ -101,26 +101,60 @@ body {
   opacity: 1;
 }
 
-.adm-nav-item.adm-nav-parent,
-.adm-nav-item.adm-nav-parent svg {
-  color: #e5a209;
+.adm-nav-group {
+  display: grid;
+  gap: 4px;
 }
 
-.adm-nav-sub {
-  margin: 2px 0 2px 14px;
-  padding-left: 8px;
-  border-left: 1px solid #3a3a3a;
-}
-
-.adm-nav-sub .adm-nav-item {
-  min-height: 34px;
-  font-size: 14px;
+.adm-sidebar nav {
+  display: grid;
+  gap: 4px;
+  align-content: start;
 }
 
 .adm-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
   margin: 0 10px;
   padding: 18px 12px 0;
   border-top: 1px solid #3a3a3a;
+}
+
+.adm-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: #a3a3a3;
+  transition: color 0.15s;
+}
+
+.adm-logout:hover {
+  color: #f5f5f5;
+}
+
+.adm-logout svg {
+  width: 18px;
+  height: 18px;
+}
+
+.adm-version-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 13px;
+  border: 1px solid rgba(229, 162, 9, 0.45);
+  border-radius: 999px;
+  background: rgba(229, 162, 9, 0.12);
+  color: #e5a209;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
 }
 
 /* Content: same type scale, buttons and fields as the StreamNet admin panel.
@@ -191,11 +225,55 @@ table thead th {
   text-transform: uppercase;
 }
 
-/* Selected tabs and pills: tinted fill with accent text, as in the StreamNet admin panel */
-main button.bg-nfs-primary.text-black {
-  background: rgba(229, 162, 9, 0.12);
-  color: #e5a209;
+/* Buttons sit on the raised surface like in the StreamNet admin panel */
+main button.bg-nfs-card.border {
+  background: #292929;
+}
+
+main button.bg-nfs-card.border:hover {
+  background: #303030;
+}
+
+/* Tab and pill groups lose their container chrome */
+main div:has(> button.bg-nfs-primary.text-black) {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* Tabs and pills: the selected one is tinted with accent text, the others are neutral pills */
+main button.bg-nfs-primary.text-black,
+main button:has(~ button.bg-nfs-primary.text-black),
+main button.bg-nfs-primary.text-black ~ button {
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid #3a3a3a;
+  border-radius: 999px;
+  background: #292929;
+  color: #a3a3a3;
+  font-size: 12px;
+  font-weight: 700;
   box-shadow: none;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
+}
+
+main button:has(~ button.bg-nfs-primary.text-black):hover,
+main button.bg-nfs-primary.text-black ~ button:hover {
+  background: #292929;
+  border-color: rgba(229, 162, 9, 0.5);
+  color: #f5f5f5;
+}
+
+main button.bg-nfs-primary.text-black {
+  background: rgba(229, 162, 9, 0.14);
+  border-color: rgba(229, 162, 9, 0.55);
+  color: #e5a209;
 }
 
 /* Flat surfaces: no glow blobs, gradients or card shadows */
@@ -206,6 +284,168 @@ main button.bg-nfs-primary.text-black {
 main [class*="shadow-sm"],
 main [class*="shadow-lg"] {
   box-shadow: none;
+}
+
+/* Login: same card, fields and button as the StreamNet admin panel */
+.adm-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 16px;
+  background: #141414;
+}
+
+.adm-login-wrap {
+  width: min(448px, 100%);
+}
+
+.adm-login-head {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.adm-login-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #f5f5f5;
+}
+
+.adm-login-logo img,
+.adm-login-logo svg {
+  width: 36px;
+  height: 36px;
+}
+
+.adm-login-tag {
+  font-size: 16px;
+  color: #a3a3a3;
+}
+
+.adm-login-card {
+  padding: 32px;
+  border: 1px solid #3a3a3a;
+  border-top: 2px solid #e5a209;
+  border-radius: 16px;
+  background: #1f1f1f;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.adm-login-card form {
+  display: grid;
+  gap: 20px;
+}
+
+.adm-login-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 10px 12px;
+  border-left: 3px solid #ef4444;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  font-size: 13px;
+}
+
+.adm-login-field label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #f5f5f5;
+}
+
+.adm-login-input {
+  position: relative;
+}
+
+.adm-login-input input {
+  width: 100%;
+  height: 48px;
+  padding: 13px 44px 13px 42px;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #141414;
+  color: #f5f5f5;
+  font-size: 16px;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.adm-login-input input::placeholder {
+  color: #7a7a7a;
+}
+
+.adm-login-input input:focus {
+  border-color: #e5a209;
+}
+
+.adm-login-icon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  color: #a3a3a3;
+  pointer-events: none;
+}
+
+.adm-login-eye {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  color: #a3a3a3;
+}
+
+.adm-login-eye:hover {
+  color: #f5f5f5;
+}
+
+.adm-login-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  border: 1px solid #e5a209;
+  border-radius: 8px;
+  background: #e5a209;
+  color: #141414;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+
+.adm-login-submit:hover:not(:disabled) {
+  background: #f4bd3f;
+}
+
+.adm-login-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.adm-login-foot {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #a3a3a3;
 }
 
 ::-webkit-scrollbar {

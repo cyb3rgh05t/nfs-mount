@@ -701,7 +701,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="bg-nfs-card border border-nfs-border rounded-xl p-2 mb-6 flex items-center gap-2 overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-2 mb-6 px-1.5">
         {tabs.map(({ id, label, icon: Icon }) => (
           <button
             key={id}

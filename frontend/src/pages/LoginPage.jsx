@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FolderSync, LogIn, AlertCircle, Eye, EyeOff } from "lucide-react";
+import { LogIn, AlertCircle, Eye, EyeOff, User, Lock } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 export default function LoginPage() {
@@ -24,63 +24,59 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-nfs-bg flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-nfs-primary/10 mb-4">
-            <FolderSync className="w-8 h-8 text-nfs-primary" />
+    <div className="adm-login">
+      <div className="adm-login-wrap">
+        <div className="adm-login-head">
+          <div className="adm-login-logo">
+            <img src="/favicon.svg" alt="" />
+            <span>NFS Manager</span>
           </div>
-          <h1 className="text-2xl font-bold text-white">NFS Manager</h1>
-          <p className="text-sm text-nfs-muted mt-1">MergerFS & UnionFS</p>
+          <p className="adm-login-tag">MergerFS &amp; UnionFS</p>
         </div>
 
-        {/* Login Card */}
-        <div className="bg-nfs-card border border-nfs-border rounded-2xl p-6">
-          <h2 className="text-lg font-semibold text-white mb-1">Sign In</h2>
-          <p className="text-sm text-nfs-muted mb-6">Sign in to continue</p>
-
+        <div className="adm-login-card">
           {error && (
-            <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm mb-4">
+            <div className="adm-login-error">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-nfs-muted mb-1.5">
-                Username
-              </label>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="w-full px-4 py-2.5 bg-nfs-input border border-nfs-border rounded-lg text-white placeholder-nfs-muted text-sm focus:outline-none focus:ring-2 focus:ring-nfs-primary focus:border-transparent"
-                placeholder="admin"
-                autoComplete="username"
-                autoFocus
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-nfs-muted mb-1.5">
-                Password
-              </label>
-              <div className="relative">
+          <form onSubmit={handleSubmit}>
+            <div className="adm-login-field">
+              <label htmlFor="login-user">Username</label>
+              <div className="adm-login-input">
+                <User className="adm-login-icon" />
                 <input
+                  id="login-user"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter username"
+                  autoComplete="username"
+                  autoFocus
+                  required
+                />
+              </div>
+            </div>
+            <div className="adm-login-field">
+              <label htmlFor="login-pass">Password</label>
+              <div className="adm-login-input">
+                <Lock className="adm-login-icon" />
+                <input
+                  id="login-pass"
                   type={showPass ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 pr-10 bg-nfs-input border border-nfs-border rounded-lg text-white placeholder-nfs-muted text-sm focus:outline-none focus:ring-2 focus:ring-nfs-primary focus:border-transparent"
-                  placeholder="••••••••"
+                  placeholder="Enter password"
                   autoComplete="current-password"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass(!showPass)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-nfs-muted hover:text-white transition-colors"
+                  className="adm-login-eye"
+                  aria-label={showPass ? "Hide password" : "Show password"}
                 >
                   {showPass ? (
                     <EyeOff className="w-4 h-4" />
@@ -94,20 +90,23 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 bg-nfs-card border border-nfs-border hover:border-nfs-primary text-white font-semibold rounded-lg text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+              className="adm-login-submit"
             >
               {loading ? (
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
               ) : (
-                <LogIn className="w-4 h-4 text-nfs-primary" />
+                <LogIn className="w-4 h-4" />
               )}
               {loading ? "Signing in..." : "Sign In"}
             </button>
           </form>
         </div>
 
-        <p className="text-center text-xs text-nfs-muted mt-6">
+        <p className="adm-login-foot">
           NFS-MergerFS Manager v1.0.0
+          <br />
+          Developed with <span className="text-red-500">&#9829;</span> by
+          cyb3rgh05t
         </p>
       </div>
     </div>
