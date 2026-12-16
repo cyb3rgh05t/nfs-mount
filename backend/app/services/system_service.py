@@ -223,6 +223,13 @@ async def apply_kernel_tuning(
 ) -> list[dict]:
     """Apply kernel tuning parameters and optionally save to DB."""
     results = []
+    additionally_allowed = {
+        "fs.file-max",
+        "fs.nr_open",
+        "net.ipv6.neigh.default.gc_thresh1",
+        "net.ipv6.neigh.default.gc_thresh2",
+        "net.ipv6.neigh.default.gc_thresh3",
+    }
     for p in params:
         name = p["name"]
         value = p["value"]
@@ -234,7 +241,9 @@ async def apply_kernel_tuning(
             "net.netfilter.",
             "vm.",
         )
-        if not any(name.startswith(pfx) for pfx in allowed_prefixes):
+        if name not in additionally_allowed and not any(
+            name.startswith(pfx) for pfx in allowed_prefixes
+        ):
             results.append(
                 {"name": name, "success": False, "error": "Parameter not allowed"}
             )
