@@ -733,7 +733,11 @@ async def apply_recommended_kernel_defaults(db: AsyncSession) -> dict:
         )
         for r in results:
             if not r["success"]:
-                logger.debug("  default %s failed: %s", r["name"], r.get("error", "?"))
+                logger.warning(
+                    "Recommended kernel default %s failed: %s",
+                    r["name"],
+                    r.get("error") or "unknown error",
+                )
     else:
         logger.info("Recommended kernel defaults: all %d applied", ok)
     return {

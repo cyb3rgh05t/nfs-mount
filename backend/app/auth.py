@@ -8,11 +8,12 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import settings
-from .database import get_db
+from .database import async_session, get_db
 
 logger = logging.getLogger("nfs-manager.auth")
 
@@ -70,8 +71,27 @@ async def get_current_user(
                 if last is not None and last.tzinfo is None:
                     last = last.replace(tzinfo=timezone.utc)
                 if last is None or (now - last).total_seconds() > 60:
-                    db_key.last_used_at = now
-                    await db.commit()
+                    try:
+                        async with async_session() as usage_db:
+                            await usage_db.execute(
+                                update(APIKey)
+                                .where(
+                                    APIKey.id == db_key.id,
+                                    or_(
+                                        APIKey.last_used_at.is_(None),
+                                        APIKey.last_used_at
+                                        <= now - timedelta(seconds=60),
+                                    ),
+                                )
+                                .values(last_used_at=now)
+                            )
+                            await usage_db.commit()
+                    except OperationalError:
+                        logger.warning(
+                            "Could not update last_used_at for API key id=%d",
+                            db_key.id,
+                            exc_info=True,
+                        )
                 logger.debug(
                     "Authenticated via DB API key '%s' as user: %s",
                     db_key.name,
