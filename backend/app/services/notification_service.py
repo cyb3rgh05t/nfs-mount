@@ -3,6 +3,7 @@ import os
 import socket
 from dataclasses import dataclass
 from datetime import datetime
+from html import escape
 
 import re
 
@@ -151,32 +152,46 @@ async def send_telegram(
         "SUCCESS": "\u2705",
         "ERROR": "\u26a0\ufe0f",
         "CRITICAL": "\u26a0\ufe0f",
+        "WARNING": "\u26a0\ufe0f",
         "INFO": "\u2139\ufe0f",
         "SHUTDOWN": "\U0001f534",
     }
     emoji = emoji_map.get(status, "\u2139\ufe0f")
-    now = datetime.now().strftime("%H:%M:%S | %d.%m.%Y")
+    now = datetime.now().astimezone().strftime("%d.%m.%Y · %H:%M:%S %Z")
     server_name = _get_server_name()
 
-    # Convert markdown **bold** to HTML <b>bold</b> for Telegram
-    html_message = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", message)
-
-    detail_lines = ""
-    if details:
-        detail_lines = "\n".join(
-            f"<b>{key}:</b> <code>{value}</code>" for key, value in details.items()
-        )
-        detail_lines = f"\n{detail_lines}\n"
-
-    text = (
-        f"<b>{emoji} NFS-MergerFS Manager</b>\n"
-        f"\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
-        f"<b>Status:</b> <code>{status}</code>\n"
-        f"<b>Server:</b> <code>{server_name}</code>\n\n"
-        f"<b>Meldung:</b>\n<i>{html_message}</i>\n"
-        f"{detail_lines}\n"
-        f"<code>{now}</code>"
+    html_message = re.sub(
+        r"\*\*(.+?)\*\*", r"<b>\1</b>", escape(message, quote=False)
     )
+    detail_emojis = {
+        "Server": "🌐",
+        "Remote Path": "📂",
+        "Local Path": "📂",
+        "Mount Point": "📂",
+        "NFS Version": "📋",
+        "Issue": "❌",
+        "Action": "⚙️",
+        "Event": "📌",
+        "Name": "📌",
+        "Type": "📋",
+        "Interface": "🔌",
+        "Tunnel IP": "🌐",
+    }
+    lines = [
+        f"{emoji} <b>NFS-MergerFS Manager</b>",
+        "",
+        f"📊 <b>Status:</b> {escape(status, quote=False)}",
+        f"🖥 <b>Server:</b> {escape(server_name, quote=False)}",
+        f"ℹ️ <b>Meldung:</b> {html_message}",
+    ]
+    for key, value in (details or {}).items():
+        field_emoji = detail_emojis.get(str(key), "📌")
+        lines.append(
+            f"{field_emoji} <b>{escape(str(key), quote=False)}:</b> "
+            f"{escape(str(value), quote=False)}"
+        )
+    lines.extend(["", f"🕐 <i>{now}</i>"])
+    text = "\n".join(lines)
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     params = {
