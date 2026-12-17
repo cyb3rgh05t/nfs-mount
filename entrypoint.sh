@@ -100,7 +100,19 @@ log "Kernel parameters applied ${GREEN}✓${RST}"
 
 # ── CPU Load Balancing (RPS/XPS) ──
 head "CPU Load Balancing"
-ETH_DEV=$(ip -o link show | awk -F': ' '!/lo|docker|br-|veth|wg/{print $2; exit}')
+# Interface der Default-Route bevorzugen, sonst erstes physisches Interface mit Status UP
+ETH_DEV=$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="dev"){print $(i+1); exit}}')
+if [ -z "$ETH_DEV" ] || [ ! -d "/sys/class/net/$ETH_DEV" ]; then
+    ETH_DEV=""
+    for iface in /sys/class/net/*; do
+        name=$(basename "$iface")
+        case "$name" in lo|docker*|br-*|veth*|wg*|virbr*|tun*|tap*) continue ;; esac
+        [ -e "$iface/device" ] || continue
+        [ "$(cat "$iface/operstate" 2>/dev/null)" = "up" ] || continue
+        ETH_DEV="$name"
+        break
+    done
+fi
 if [ -n "$ETH_DEV" ]; then
     log "Optimizing RPS/XPS for ${CYAN}$ETH_DEV${RST}..."
     NCPU=$(nproc 2>/dev/null || echo 1)
