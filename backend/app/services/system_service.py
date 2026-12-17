@@ -919,24 +919,37 @@ async def auto_apply_saved_settings(db: AsyncSession):
 
 
 def _detect_primary_interface() -> str | None:
-    """Detect primary network interface (skip lo, docker, br-, veth, wg)."""
+    """Detect the primary NIC: default-route interface, else first physical NIC that is up.
+
+    Must stay in sync with the interface selection in entrypoint.sh.
+    """
     try:
-        result = subprocess.run(
-            ["ip", "-o", "link", "show"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        for line in result.stdout.strip().split("\n"):
-            parts = line.split(": ")
-            if len(parts) < 2:
+        best: tuple[int, str] | None = None
+        with open("/proc/net/route") as f:
+            next(f, None)
+            for line in f:
+                cols = line.split()
+                if len(cols) < 11 or cols[1] != "00000000":
+                    continue
+                if not int(cols[3], 16) & 0x2:  # RTF_GATEWAY / usable route
+                    continue
+                metric = int(cols[6])
+                if best is None or metric < best[0]:
+                    best = (metric, cols[0])
+        if best and os.path.isdir(f"/sys/class/net/{best[1]}"):
+            return best[1]
+    except Exception:
+        pass
+
+    try:
+        skip = ("lo", "docker", "br-", "veth", "wg", "virbr", "tun", "tap")
+        for name in sorted(os.listdir("/sys/class/net")):
+            base = f"/sys/class/net/{name}"
+            if name.startswith(skip) or not os.path.exists(f"{base}/device"):
                 continue
-            iface = parts[1].strip().split("@")[0]
-            if iface in ("lo",) or any(
-                iface.startswith(p) for p in ("docker", "br-", "veth", "wg")
-            ):
-                continue
-            return iface
+            with open(f"{base}/operstate") as f:
+                if f.read().strip() == "up":
+                    return name
     except Exception:
         pass
     return None
@@ -1241,15 +1254,7 @@ async def get_diagnostics() -> dict:
 
     # RPS/XPS
     try:
-        eth = None
-        r = await _run(["ip", "-o", "link", "show"])
-        if r.returncode == 0:
-            for line in r.stdout.split("\n"):
-                if line and not any(
-                    x in line for x in ["lo:", "docker", "br-", "veth", "wg"]
-                ):
-                    eth = line.split(":")[1].strip().split("@")[0]
-                    break
+        eth = _detect_primary_interface()
         if eth:
             diag["rps_xps"]["interface"] = eth
             rps_path = f"/sys/class/net/{eth}/queues/rx-0/rps_cpus"
