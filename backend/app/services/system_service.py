@@ -1,6 +1,7 @@
 import asyncio
 import glob
 import os
+import re
 import subprocess
 import logging
 import threading
@@ -204,6 +205,7 @@ def get_kernel_params() -> list[dict]:
         "net.netfilter.nf_conntrack_tcp_timeout_established",
         "vm.dirty_ratio",
         "vm.dirty_background_ratio",
+        "vm.swappiness",
         "vm.vfs_cache_pressure",
     ]
     result = []
@@ -223,6 +225,11 @@ async def apply_kernel_tuning(
 ) -> list[dict]:
     """Apply kernel tuning parameters and optionally save to DB."""
     results = []
+    # The sunrpc sysctl tree only exists once the module is loaded
+    if any(p["name"].startswith("sunrpc.") for p in params) and not os.path.isdir(
+        "/proc/sys/sunrpc"
+    ):
+        await _run(["modprobe", "sunrpc"], timeout=10)
     additionally_allowed = {
         "fs.file-max",
         "fs.nr_open",
@@ -499,16 +506,79 @@ async def set_nfs_threads(count: int) -> dict:
 _ZFS_PARAMS = [
     "zfs_arc_max",
     "zfs_arc_min",
+    "zfetch_max_streams",
     "zfetch_max_distance",
     "zfs_vdev_async_read_max_active",
     "zfs_vdev_async_write_max_active",
     "zfs_txg_timeout",
 ]
 
+# Applied at startup on ZFS hosts unless the user saved a value in the UI.
+_ZFS_STREAMING_DEFAULTS: dict[str, str] = {
+    "zfetch_max_streams": "64",
+    "zfetch_max_distance": "268435456",  # 256 MB
+    "zfs_vdev_async_read_max_active": "8",
+}
+
+ZFS_PARAMS_DIR = "/sys/module/zfs/parameters"
+
+
+def is_zfs_available() -> bool:
+    return os.path.isdir(ZFS_PARAMS_DIR)
+
+
+def _env_gb_to_bytes(var: str) -> int | None:
+    raw = os.environ.get(var, "").strip()
+    if not raw:
+        return None
+    try:
+        gb = float(raw)
+        if gb <= 0:
+            raise ValueError
+        return int(gb * 1024**3)
+    except ValueError:
+        logger.warning("Ignoring invalid %s=%r (expected a positive number of GB)", var, raw)
+        return None
+
+
+async def apply_zfs_auto_defaults(db: AsyncSession) -> None:
+    """Apply streaming-friendly ZFS defaults on hosts with the ZFS module.
+
+    Values saved through the UI always win. zfs_arc_max/min are only touched
+    when ZFS_ARC_MAX_GB / ZFS_ARC_MIN_GB are set.
+    """
+    if not is_zfs_available():
+        return
+
+    saved = {p["name"] for p in await load_saved_zfs_params(db)}
+    wanted = dict(_ZFS_STREAMING_DEFAULTS)
+
+    arc_max = _env_gb_to_bytes("ZFS_ARC_MAX_GB")
+    arc_min = _env_gb_to_bytes("ZFS_ARC_MIN_GB")
+    if arc_max and arc_min and arc_min > arc_max:
+        logger.warning("ZFS_ARC_MIN_GB is larger than ZFS_ARC_MAX_GB — ignoring ARC min")
+        arc_min = None
+    # Set max before min so raising both never violates min <= max
+    if arc_max:
+        wanted["zfs_arc_max"] = str(arc_max)
+    if arc_min:
+        wanted["zfs_arc_min"] = str(arc_min)
+
+    params = [{"name": n, "value": v} for n, v in wanted.items() if n not in saved]
+    if not params:
+        return
+
+    results = await apply_zfs_tuning(params, persist=False)
+    ok = sum(1 for r in results if r.get("success"))
+    logger.info("ZFS streaming defaults: %d/%d applied", ok, len(results))
+    for r in results:
+        if not r.get("success"):
+            logger.warning("ZFS default %s not applied: %s", r["name"], r.get("error"))
+
 
 def get_zfs_params() -> dict:
     """Read current ZFS module parameters from sysfs."""
-    base = "/sys/module/zfs/parameters"
+    base = ZFS_PARAMS_DIR
     if not os.path.isdir(base):
         return {"available": False, "params": [], "arc_stats": {}}
 
@@ -545,7 +615,7 @@ async def apply_zfs_tuning(
     params: list[dict], persist: bool = True, db: AsyncSession | None = None
 ) -> list[dict]:
     """Apply ZFS tuning parameters and optionally persist to /etc/modprobe.d/zfs.conf."""
-    base = "/sys/module/zfs/parameters"
+    base = ZFS_PARAMS_DIR
     if not os.path.isdir(base):
         return [{"name": "zfs", "success": False, "error": "ZFS module not loaded"}]
 
@@ -604,7 +674,7 @@ async def _persist_zfs_modprobe(params: list[dict], allowed: set[str]):
     """Write ZFS module options to /etc/modprobe.d/zfs.conf."""
     try:
         # Read current values from sysfs (includes just-applied ones)
-        base = "/sys/module/zfs/parameters"
+        base = ZFS_PARAMS_DIR
         current = {}
         for name in _ZFS_PARAMS:
             try:
@@ -702,6 +772,145 @@ RECOMMENDED_KERNEL_DEFAULTS: list[tuple[str, str]] = [
     ("vm.vfs_cache_pressure", "50"),
 ]
 
+# Values seeded by earlier versions (always 10G-sized buffers, swappiness 10).
+# Only used to recognise untouched defaults during the one-time migration.
+_LEGACY_SEEDED_DEFAULTS: dict[str, str] = {
+    "net.core.rmem_max": "134217728",
+    "net.core.wmem_max": "134217728",
+    "net.ipv4.tcp_rmem": "4096 87380 134217728",
+    "net.ipv4.tcp_wmem": "4096 65536 134217728",
+    "net.core.somaxconn": "65535",
+    "net.core.netdev_max_backlog": "65535",
+    "vm.swappiness": "10",
+}
+
+HIGH_SPEED_MBPS = 10000
+
+
+def _parse_speed_mbps(value: str) -> int | None:
+    """Parse NETWORK_SPEED ('10G', '2.5G', '1000', 'auto') into Mbit/s."""
+    v = re.sub(r"(bps|bit|b)$", "", value.strip().lower().replace(" ", ""))
+    if v in ("", "auto"):
+        return None
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)([gm]?)", v)
+    if not m:
+        logger.warning("Ignoring invalid NETWORK_SPEED=%r", value)
+        return None
+    mbps = float(m.group(1)) * (1000 if m.group(2) == "g" else 1)
+    return int(mbps) if mbps > 0 else None
+
+
+def get_network_profile() -> dict:
+    """Link speed of the primary NIC. `source` is env, sysfs or fallback."""
+    iface = _detect_primary_interface()
+    forced = _parse_speed_mbps(os.environ.get("NETWORK_SPEED", ""))
+    if forced:
+        return {"interface": iface, "speed_mbps": forced, "source": "env"}
+    if iface:
+        try:
+            with open(f"/sys/class/net/{iface}/speed") as f:
+                speed = int(f.read().strip())
+            if speed > 0:
+                return {"interface": iface, "speed_mbps": speed, "source": "sysfs"}
+        except (OSError, ValueError):
+            pass
+    return {"interface": iface, "speed_mbps": 1000, "source": "fallback"}
+
+
+def get_recommended_kernel_defaults() -> list[tuple[str, str]]:
+    """Recommended defaults adapted to link speed and ZFS presence."""
+    high = get_network_profile()["speed_mbps"] >= HIGH_SPEED_MBPS
+    tcp_max = "134217728" if high else "16777216"
+    backlog = "65535" if high else "16384"
+    overrides = {
+        "net.core.rmem_max": tcp_max,
+        "net.core.wmem_max": tcp_max,
+        "net.ipv4.tcp_rmem": f"4096 87380 {tcp_max}",
+        "net.ipv4.tcp_wmem": f"4096 65536 {tcp_max}",
+        "net.core.somaxconn": backlog,
+        "net.core.netdev_max_backlog": backlog,
+        "vm.swappiness": "1" if is_zfs_available() else "10",
+    }
+    return [(n, overrides.get(n, v)) for n, v in RECOMMENDED_KERNEL_DEFAULTS]
+
+
+async def _migration_done(db: AsyncSession, name: str) -> bool:
+    result = await db.execute(
+        select(SystemSetting).where(SystemSetting.key == f"migration.{name}")
+    )
+    return result.scalar_one_or_none() is not None
+
+
+async def _mark_migration(db: AsyncSession, name: str) -> None:
+    await _save_setting(db, "migrations", f"migration.{name}", "done")
+
+
+async def migrate_legacy_defaults(db: AsyncSession) -> None:
+    """One-time upgrade of defaults seeded by older versions.
+
+    Only values that still equal the old seeded default are rewritten; anything
+    the user changed is left untouched. Each step runs once.
+    """
+    try:
+        profile = get_network_profile()
+        saved = {s["name"]: s["value"] for s in await load_saved_kernel_params(db)}
+        recommended = dict(get_recommended_kernel_defaults())
+
+        def _rewrite(names: list[str]) -> list[str]:
+            changed = []
+            for name in names:
+                legacy = _LEGACY_SEEDED_DEFAULTS[name]
+                current = " ".join(saved.get(name, "").split())
+                new = recommended[name]
+                if current == legacy and new != legacy:
+                    saved[name] = new
+                    changed.append(name)
+            return changed
+
+        steps = [
+            (
+                "socket_buffers_by_link_speed",
+                [n for n in _LEGACY_SEEDED_DEFAULTS if n != "vm.swappiness"],
+                # An unknown link speed must never shrink buffers
+                profile["source"] != "fallback",
+            ),
+            ("swappiness_zfs", ["vm.swappiness"], is_zfs_available()),
+        ]
+        for name, keys, applicable in steps:
+            if not applicable or await _migration_done(db, name):
+                continue
+            for key in _rewrite(keys):
+                await _save_setting(db, "kernel", key, saved[key])
+                logger.info("Migrated kernel default %s -> %s", key, saved[key])
+            await _mark_migration(db, name)
+
+        if not await _migration_done(db, "mergerfs_no_direct_io"):
+            from sqlalchemy import update
+
+            from ..config import (
+                DEFAULT_MERGERFS_OPTIONS,
+                LEGACY_MERGERFS_OPTIONS,
+            )
+            from ..models.mergerfs_config import MergerFSConfig
+
+            res = await db.execute(
+                update(MergerFSConfig)
+                .where(MergerFSConfig.options == LEGACY_MERGERFS_OPTIONS)
+                .values(options=DEFAULT_MERGERFS_OPTIONS)
+            )
+            if res.rowcount:
+                logger.info(
+                    "Migrated %d MergerFS config(s): removed direct_io from "
+                    "untouched default options (applies on next mount)",
+                    res.rowcount,
+                )
+            await _mark_migration(db, "mergerfs_no_direct_io")
+
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        logger.exception("Legacy default migration failed (continuing)")
+
 
 async def apply_recommended_kernel_defaults(db: AsyncSession) -> dict:
     """Apply recommended NFS-tuned kernel defaults for parameters the user
@@ -710,16 +919,15 @@ async def apply_recommended_kernel_defaults(db: AsyncSession) -> dict:
     """
     saved = await load_saved_kernel_params(db)
     saved_keys = {s["name"] for s in saved}
+    recommended = get_recommended_kernel_defaults()
 
     missing = [
-        {"name": n, "value": v}
-        for n, v in RECOMMENDED_KERNEL_DEFAULTS
-        if n not in saved_keys
+        {"name": n, "value": v} for n, v in recommended if n not in saved_keys
     ]
     if not missing:
         return {
             "applied": 0,
-            "skipped": len(RECOMMENDED_KERNEL_DEFAULTS),
+            "skipped": len(recommended),
             "failed": 0,
         }
 
@@ -882,6 +1090,9 @@ async def auto_apply_saved_settings(db: AsyncSession):
     # App settings (log level, timezone) — apply first
     await apply_saved_app_settings(db)
 
+    # Upgrade untouched defaults from older versions before anything is applied
+    await migrate_legacy_defaults(db)
+
     # Kernel params
     saved = await load_saved_kernel_params(db)
     if saved:
@@ -905,7 +1116,11 @@ async def auto_apply_saved_settings(db: AsyncSession):
         else:
             logger.warning("RPS/XPS apply: %s", rps_result.get("error", "unknown"))
 
-    # ZFS tuning
+    # ZFS tuning: streaming defaults first, then values saved in the UI win
+    try:
+        await apply_zfs_auto_defaults(db)
+    except Exception:
+        logger.exception("ZFS auto defaults failed (continuing)")
     zfs_saved = await load_saved_zfs_params(db)
     if zfs_saved:
         logger.info("Auto-applying %d saved ZFS parameters...", len(zfs_saved))
@@ -918,34 +1133,61 @@ async def auto_apply_saved_settings(db: AsyncSession):
 # ── RPS/XPS CPU Load Balancing ───────────────────────────────────────────────
 
 
-def _detect_primary_interface() -> str | None:
-    """Detect the primary NIC: default-route interface, else first physical NIC that is up.
+_VIRTUAL_IFACE_PREFIXES = (
+    "lo",
+    "docker",
+    "br-",
+    "veth",
+    "wg",
+    "virbr",
+    "tun",
+    "tap",
+    "tailscale",
+    "zt",
+    "vnet",
+    "cni",
+    "flannel",
+    "cali",
+)
 
-    Must stay in sync with the interface selection in entrypoint.sh.
+
+def _is_virtual_interface(name: str) -> bool:
+    return name.startswith(_VIRTUAL_IFACE_PREFIXES)
+
+
+def _detect_primary_interface() -> str | None:
+    """Detect the primary NIC.
+
+    Order: NETWORK_INTERFACE override, lowest-metric non-virtual default route,
+    first physical NIC that is up. Mirrors the selection in entrypoint.sh.
     """
+    override = os.environ.get("NETWORK_INTERFACE", "").strip()
+    if override and os.path.isdir(f"/sys/class/net/{override}"):
+        return override
+
     try:
-        best: tuple[int, str] | None = None
+        routes: list[tuple[int, str]] = []
         with open("/proc/net/route") as f:
             next(f, None)
             for line in f:
                 cols = line.split()
                 if len(cols) < 11 or cols[1] != "00000000":
                     continue
-                if not int(cols[3], 16) & 0x2:  # RTF_GATEWAY / usable route
+                if not int(cols[3], 16) & 0x1:  # RTF_UP
                     continue
-                metric = int(cols[6])
-                if best is None or metric < best[0]:
-                    best = (metric, cols[0])
-        if best and os.path.isdir(f"/sys/class/net/{best[1]}"):
-            return best[1]
+                routes.append((int(cols[6]), cols[0]))
+        for _, name in sorted(routes):
+            if not _is_virtual_interface(name) and os.path.isdir(
+                f"/sys/class/net/{name}"
+            ):
+                return name
     except Exception:
         pass
 
     try:
-        skip = ("lo", "docker", "br-", "veth", "wg", "virbr", "tun", "tap")
         for name in sorted(os.listdir("/sys/class/net")):
             base = f"/sys/class/net/{name}"
-            if name.startswith(skip) or not os.path.exists(f"{base}/device"):
+            if _is_virtual_interface(name) or not os.path.exists(f"{base}/device"):
                 continue
             with open(f"{base}/operstate") as f:
                 if f.read().strip() == "up":
@@ -1223,17 +1465,19 @@ async def get_diagnostics() -> dict:
     except Exception:
         pass
 
-    # Kernel params
+    # Kernel params (thresholds follow the detected link speed)
+    high_speed = get_network_profile()["speed_mbps"] >= HIGH_SPEED_MBPS
+    buf_min = 134217728 if high_speed else 16777216
     params = {
         "sunrpc.tcp_max_slot_table_entries": {"min": 128},
-        "net.core.rmem_max": {"min": 134217728},
-        "net.core.wmem_max": {"min": 134217728},
+        "net.core.rmem_max": {"min": buf_min},
+        "net.core.wmem_max": {"min": buf_min},
         "net.ipv4.tcp_congestion_control": {"expected": "bbr"},
         "net.core.default_qdisc": {"expected": "fq"},
         "vm.dirty_ratio": {"min": 5},
         "vm.dirty_background_ratio": {"min": 3},
         "net.core.netdev_budget": {"min": 300},
-        "net.core.optmem_max": {"min": 262144},
+        "net.core.optmem_max": {"min": 262144 if high_speed else 65536},
     }
     for param, check in params.items():
         try:

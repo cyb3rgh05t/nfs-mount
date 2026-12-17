@@ -66,7 +66,7 @@ mount -t fuse.mergerfs 2>/dev/null | while read line; do
     echo "$opts" | grep -q "kernel_cache" && ok "kernel_cache enabled" || warn "kernel_cache MISSING"
     echo "$opts" | grep -q "splice_move" && ok "splice_move (zero-copy)" || warn "splice_move MISSING"
     echo "$opts" | grep -q "splice_read" && ok "splice_read (zero-copy)" || warn "splice_read MISSING"
-    echo "$opts" | grep -q "direct_io" && ok "direct_io enabled" || warn "direct_io MISSING"
+    echo "$opts" | grep -q "direct_io" && warn "direct_io enabled (bypasses page cache/read-ahead — not recommended for streaming)" || ok "direct_io not used"
     echo "$opts" | grep -q "dropcacheonclose" && ok "dropcacheonclose enabled" || warn "dropcacheonclose MISSING"
 done
 

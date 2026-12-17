@@ -2508,7 +2508,7 @@ Sources: /mnt/disk1,/mnt/disk2,/mnt/disk3`}</CodeBlock>
 func.getattr=newest,category.action=all,
 category.create=ff,cache.files=partial,
 dropcacheonclose=true,kernel_cache,
-splice_move,splice_read,direct_io,
+splice_move,splice_read,async_read=true,
 fsname=mergerfs`}
             </CodeBlock>
             <h3 className="font-semibold text-white mt-3">API Endpoints</h3>

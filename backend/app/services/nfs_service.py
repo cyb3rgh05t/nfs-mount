@@ -1,4 +1,5 @@
 import asyncio
+import glob
 import json
 import logging
 import os
@@ -15,22 +16,24 @@ from .cache import cached, invalidate_prefix
 logger = logging.getLogger("nfs-manager.service.nfs")
 
 
-def ensure_read_ahead(min_kb: int = 16384) -> None:
-    """Set read-ahead for all BDI devices below threshold."""
-    try:
-        for bdi in os.listdir("/sys/class/bdi"):
-            ra_path = f"/sys/class/bdi/{bdi}/read_ahead_kb"
-            if os.path.isfile(ra_path):
-                try:
-                    with open(ra_path) as f:
-                        current = f.read().strip()
-                    if int(current) < min_kb:
-                        with open(ra_path, "w") as f:
-                            f.write(str(min_kb))
-                except (ValueError, PermissionError, OSError):
-                    pass
-    except OSError:
-        pass
+def ensure_read_ahead(min_kb: int = 16384) -> int:
+    """Raise read-ahead on NFS/FUSE BDIs (anonymous devices 0:N) below the minimum.
+
+    Local block devices (8:0, 259:0, ...) are deliberately left alone.
+    Returns the number of devices updated.
+    """
+    updated = 0
+    for ra_path in glob.glob("/sys/class/bdi/0:*/read_ahead_kb"):
+        try:
+            with open(ra_path) as f:
+                current = int(f.read().strip())
+            if current < min_kb:
+                with open(ra_path, "w") as f:
+                    f.write(str(min_kb))
+                updated += 1
+        except (ValueError, OSError):
+            pass
+    return updated
 
 
 async def _run(cmd: list[str], timeout: int = 30) -> subprocess.CompletedProcess:

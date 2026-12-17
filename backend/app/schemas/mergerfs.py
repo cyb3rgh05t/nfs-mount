@@ -1,17 +1,14 @@
 from pydantic import BaseModel
 from datetime import datetime
 
+from ..config import DEFAULT_MERGERFS_OPTIONS
+
 
 class MergerFSBase(BaseModel):
     name: str
     mount_point: str
     sources: list[str]
-    options: str = (
-        "rw,use_ino,allow_other,statfs_ignore=nc,"
-        "func.getattr=newest,category.action=all,category.create=ff,"
-        "cache.files=partial,dropcacheonclose=true,"
-        "kernel_cache,splice_move,splice_read,direct_io,fsname=mergerfs"
-    )
+    options: str = DEFAULT_MERGERFS_OPTIONS
     auto_mount: bool = True
     enabled: bool = True
 

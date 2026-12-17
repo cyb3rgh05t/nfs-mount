@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fuse3 \
     wireguard-tools \
     iproute2 \
+    ethtool \
     iptables \
     curl \
     openssh-client \

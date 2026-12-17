@@ -20,7 +20,10 @@ services:
       - "SERVER_NAME=${SERVER_NAME:-}"
       # Rollen- und Netzwerk-Steuerung:
       - "ENABLE_NFS_SERVER=${ENABLE_NFS_SERVER:-false}"
-      - "NETWORK_SPEED=${NETWORK_SPEED:-10G}"
+      - "NETWORK_SPEED=${NETWORK_SPEED:-auto}"
+      - "NETWORK_INTERFACE=${NETWORK_INTERFACE:-}"
+      - "ZFS_ARC_MAX_GB=${ZFS_ARC_MAX_GB:-}"
+      - "ZFS_ARC_MIN_GB=${ZFS_ARC_MIN_GB:-}"
       - "NFS_THREADS=${NFS_THREADS:-512}"
     restart: "unless-stopped"
     network_mode: "host"

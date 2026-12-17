@@ -8,6 +8,7 @@ import subprocess
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..config import DEFAULT_MERGERFS_OPTIONS
 from ..database import async_session
 from ..models.mergerfs_config import MergerFSConfig
 from .cache import cached, invalidate_prefix
@@ -54,10 +55,7 @@ async def mount_mergerfs(config: MergerFSConfig) -> dict:
         if isinstance(config.sources, str)
         else config.sources
     )
-    options = (
-        config.options
-        or "rw,use_ino,allow_other,statfs_ignore=nc,func.getattr=newest,category.action=all,category.create=ff,cache.files=partial,dropcacheonclose=true,kernel_cache,splice_move,splice_read,direct_io,fsname=mergerfs"
-    )
+    options = config.options or DEFAULT_MERGERFS_OPTIONS
 
     # Unmount if already mounted (do this BEFORE makedirs to avoid stale mount issues)
     if is_mounted(mount_point):

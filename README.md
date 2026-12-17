@@ -52,6 +52,21 @@ vm.dirty_ratio=40                       # Page cache optimization
 vm.vfs_cache_pressure=50                # Favor inode/dentry caching
 ```
 
+## Automatic Host Tuning
+
+Everything below is applied by the container itself — no host scripts, `systemd` units or `udev` rules needed.
+
+| Area                | Behaviour                                                                                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Network interface   | Default-route NIC (skips `lo`, `docker*`, `br-*`, `veth*`, `wg*`, …), else first physical NIC that is `UP`. Override with `NETWORK_INTERFACE`.                              |
+| Link speed          | Read from `/sys/class/net/<nic>/speed` (fallback 1000 Mbit/s). `>= 10 Gbps` → 128 MB `rmem_max`/`wmem_max`, otherwise 16 MB. Override with `NETWORK_SPEED` (`auto`, `10G`, `1G`, Mbit/s). |
+| NIC                 | RPS/XPS on all queues (mask correct for any CPU count), `fq` qdisc (existing `fq_codel`/`cake` is kept), ring buffer raised to hardware maximum (only if not already there). |
+| ZFS (if present)    | `zfetch_max_streams=64`, `zfetch_max_distance=256MB`, `zfs_vdev_async_read_max_active=8`, `vm.swappiness=1`. Optional `ZFS_ARC_MAX_GB` / `ZFS_ARC_MIN_GB`. Values saved in the UI win. |
+| NFS read-ahead      | `read_ahead_kb=16384` on all NFS/FUSE BDIs (`/sys/class/bdi/0:*`) after every mount and on every health-check cycle.                                                        |
+| MergerFS            | Default options contain no `direct_io`; they use `cache.files=partial,dropcacheonclose=true,kernel_cache,splice_move,splice_read,async_read=true`.                          |
+
+Existing settings are preserved. On upgrade, only kernel values that still equal the old auto-seeded defaults (10 Gbps buffers, `swappiness=10` on ZFS hosts) and MergerFS configs that exactly match the old default options are migrated — once. `vm.swappiness` and `vm.vfs_cache_pressure` are editable in the Kernel Tuning page.
+
 ## WireGuard VPN
 
 Place your WireGuard config at `config/wg0.conf` and the VPN tunnel starts automatically.

@@ -21,7 +21,7 @@ import Toggle from "../components/Toggle";
 import ProgressDialog from "../components/ProgressDialog";
 
 const DEFAULT_OPTIONS =
-  "rw,use_ino,allow_other,statfs_ignore=nc,func.getattr=newest,category.action=all,category.create=ff,cache.files=partial,dropcacheonclose=true,kernel_cache,splice_move,splice_read,direct_io,fsname=mergerfs";
+  "rw,use_ino,allow_other,statfs_ignore=nc,func.getattr=newest,category.action=all,category.create=ff,cache.files=partial,dropcacheonclose=true,kernel_cache,splice_move,splice_read,async_read=true,fsname=mergerfs";
 
 function Modal({ title, onClose, children }) {
   return (

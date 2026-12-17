@@ -1,5 +1,17 @@
 from pydantic_settings import BaseSettings
 
+# direct_io bypasses the page cache and read-ahead, so it is not part of the
+# streaming default. LEGACY_* is the old default, kept for the one-time migration.
+DEFAULT_MERGERFS_OPTIONS = (
+    "rw,use_ino,allow_other,statfs_ignore=nc,"
+    "func.getattr=newest,category.action=all,category.create=ff,"
+    "cache.files=partial,dropcacheonclose=true,"
+    "kernel_cache,splice_move,splice_read,async_read=true,fsname=mergerfs"
+)
+LEGACY_MERGERFS_OPTIONS = DEFAULT_MERGERFS_OPTIONS.replace(
+    "async_read=true", "direct_io"
+)
+
 
 class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:////data/nfs-manager.db"
@@ -32,12 +44,7 @@ class Settings(BaseSettings):
     )
 
     # Default MergerFS options optimized for streaming
-    default_mergerfs_options: str = (
-        "rw,use_ino,allow_other,statfs_ignore=nc,"
-        "func.getattr=newest,category.action=all,category.create=ff,"
-        "cache.files=partial,dropcacheonclose=true,"
-        "kernel_cache,splice_move,splice_read,direct_io,fsname=mergerfs"
-    )
+    default_mergerfs_options: str = DEFAULT_MERGERFS_OPTIONS
 
     class Config:
         env_file = "/config/.env"
